@@ -212,7 +212,7 @@ button{color:#f9ecd4;background:linear-gradient(180deg,#394138,#242a22);min-heig
  .zoom-actions .mobileOnly{font-size:.86rem}
 }
 </style></head>
-<body><header class="top"><div class="brand"><span aria-hidden="true">⌁</span><span>NW 8c · Evolutionschronik</span></div><div class="actions"><button id="gloss" class="soft">Worthilfe</button><button id="reset" class="soft">Neustart</button></div></header>
+<body data-group-check="v2"><header class="top"><div class="brand"><span aria-hidden="true">⌁</span><span>NW 8c · Evolutionschronik</span></div><div class="actions"><button id="gloss" class="soft">Worthilfe</button><button id="reset" class="soft">Neustart</button></div></header>
 <ol class="steps" id="steps"></ol><main id="main"></main>
 <dialog id="dictionary"><div class="closebar"><h2>Worthilfe</h2><button id="closeGloss">Schließen</button></div>
 <dl><dt>Fossil</dt><dd>Ein erhaltener Rest oder eine Spur von einem Lebewesen aus früherer Zeit.</dd><dt>Gemeinsamer Vorfahr und Seitenast</dt><dd>Gehe von zwei Tieren an ihren Ästen zurück. Der erste gemeinsame Punkt steht für ihren jüngsten gemeinsamen Vorfahren. Ein Fossil an einem Seitenast ist nicht automatisch ein direkter Vorfahr eines heutigen Tiers.</dd><dt>Vordergliedmaßen</dt><dd>Vordere Arme, Beine oder daraus entstandene Körperteile.</dd><dt>Flossenstrahlen und Fleischflosser</dt><dd>Flossenstrahlen sind feine Stützen. Bei Fleischflossern haben bestimmte Flossen einen kräftigen, fleischigen Ansatz mit Knochen darin.</dd><dt>Frühe Vierfüßer</dt><dd>Frühe Wirbeltiere mit Gliedmaßen und Fingern oder Zehen. Manche verbrachten viel Zeit im Wasser.</dd><dt>Embryo und Amnioten</dt><dd>Ein Embryo ist ein Lebewesen in einer frühen Entwicklungsphase. Bei Amnioten ist er von schützenden Hüllen umgeben. Eine enthält Flüssigkeit. Das gilt auch bei Tieren, deren Junge sich im Bauch entwickeln.</dd><dt>Laich, Larve und säugen</dt><dd>Laich sind die Eier. Eine Larve ist eine frühe Lebensform, zum Beispiel die Kaulquappe. Säugen bedeutet: Die Mutter gibt ihrem Jungtier Milch.</dd><dt>Hornschuppen</dt><dd>Feste Schuppen aus einem ähnlichen Stoff wie deine Fingernägel.</dd><dt>Merkmal und Anpassung</dt><dd>Ein Merkmal ist eine Eigenschaft, etwa die Form eines Körperteils. Eine Anpassung kann in einem bestimmten Lebensraum einen Vorteil bringen.</dd></dl></dialog>
@@ -261,7 +261,7 @@ const marks=[
 ];
 const animalOK=()=>S.slots.slice(0,9).every((v,i)=>v===i);
 const allAnimals=()=>S.slots.every((v,i)=>v===i);
-const allGroups=()=>S.group.every((v,i)=>D.groups[i]===v);
+const allGroups=()=>D.groups.every((v,i)=>S.group[i]===v);
 const allMarks=()=>S.mslots.every((v,i)=>v===i);
 function targets(mode){
  let j='';
@@ -472,10 +472,40 @@ function startTimeDrag(ev){
  src.addEventListener('pointermove',move);src.addEventListener('pointerup',end);src.addEventListener('pointercancel',end);src.addEventListener('lostpointercapture',end);
 }
 
+function readGroupChoices(){
+ const next=D.titles.map((_,i)=>$('#main select[data-group="'+i+'"]')?.value??S.group[i]??'');
+ if(next.every((v,i)=>v===S.group[i]))return false;
+ S.group=next;S.gcheck=false;msg='';save();return true;
+}
+function updateGroupFeedback(text){
+ const next=$('#main [data-act="go:4"]');
+ if(next)next.disabled=!(S.gcheck&&allGroups());
+ const status=$('#group-status');
+ if(status)status.textContent=text;
+ for(const select of document.querySelectorAll('#main select[data-group]')){
+  const i=Number(select.dataset.group), row=select.closest('.gline'), label=row?.querySelector('strong');
+  const filled=Boolean(S.group[i]), correct=S.group[i]===D.groups[i];
+  row?.classList.toggle('correct',S.gcheck&&correct);
+  row?.classList.toggle('wrong',S.gcheck&&filled&&!correct);
+  if(label)label.textContent=A(i)+' · '+D.titles[i]+(S.gcheck&&filled?(correct?' ✓':' ↻'):'');
+ }
+}
+function noteGroupSelection(){
+ if(S.page!==3||!readGroupChoices())return;
+ updateGroupFeedback(S.group.filter(Boolean).length+' von '+D.titles.length+' Gruppen ausgewählt.');
+}
+function checkGroupSelection(){
+ if(S.page!==3)return;
+ readGroupChoices();
+ const missing=D.titles.filter((_,i)=>!S.group[i]);
+ S.gcheck=missing.length===0;
+ msg=missing.length?'Wähle noch eine Gruppe für: '+missing.join(', ')+'.':allGroups()?'Alle Gruppen stimmen. Du kannst jetzt zu den Merkmalen weitergehen.':'Überprüfe die Einträge mit ↻. Nutze bei Bedarf die Worthilfe.';
+ save();updateGroupFeedback(msg);
+}
 function groupPage(){
  return '<section class="lesson panel">'+step(4,'Benenne die Wirbeltiergruppen','Wähle zu jedem Tier die passende Gruppe. Manche Gruppen kommen mehrmals vor. Auf der Worthilfe findest du die schwierigeren Begriffe.')+
- '<div class="groups">'+D.titles.map((n,i)=>'<label class="gline '+(S.gcheck?(S.group[i]===D.groups[i]?'correct':'wrong'):'')+'"><strong>'+A(i)+' · '+n+(S.gcheck?(S.group[i]===D.groups[i]?' ✓':' ↻'):'')+'</strong><select data-group="'+i+'" aria-label="Wirbeltiergruppe für '+n+'"><option value="" disabled '+(S.group[i]===''?'selected':'')+'"  >Gruppe wählen</option>'+groupChoices[i].map(g=>'<option '+(S.group[i]===g?'selected':'')+'>'+g+'</option>').join('')+'</select></label>').join('')+'</div>'+
- feedback(msg)+'<div class="controls">'+btn('go:2','Zurück','soft')+btn('checkgroups','Gruppen prüfen','',S.group.every(Boolean)?'':'disabled')+btn('go:4','Weiter zu den Merkmalen','primary',allGroups()&&S.gcheck?'':'disabled')+'</div></section>';
+ '<div class="groups">'+D.titles.map((n,i)=>'<label class="gline '+(S.gcheck?(S.group[i]===D.groups[i]?'correct':'wrong'):'')+'"><strong>'+A(i)+' · '+n+(S.gcheck?(S.group[i]===D.groups[i]?' ✓':' ↻'):'')+'</strong><select data-group="'+i+'" aria-label="Wirbeltiergruppe für '+n+'"><option value="" '+(!groupChoices[i].includes(S.group[i])?'selected':'')+'>Gruppe wählen</option>'+groupChoices[i].map(g=>'<option '+(S.group[i]===g?'selected':'')+'>'+g+'</option>').join('')+'</select></label>').join('')+'</div>'+
+ '<div class="feedback" id="group-status" role="status">'+e(msg||(S.gcheck?(allGroups()?'Alle Gruppen stimmen. Du kannst jetzt zu den Merkmalen weitergehen.':'Überprüfe die Einträge mit ↻. Nutze bei Bedarf die Worthilfe.'):S.group.filter(Boolean).length+' von '+D.titles.length+' Gruppen ausgewählt.'))+'</div><div class="controls">'+btn('go:2','Zurück','soft')+btn('checkgroups','Gruppen prüfen')+btn('go:4','Weiter zu den Merkmalen','primary',allGroups()&&S.gcheck?'':'disabled')+'</div></section>';
 }
 function conclusion(){
  return '<section class="lesson panel">'+step(8,'Was belegen eure Funde?','Du hast Tiere und Merkmale eingeordnet. Formuliere jetzt deine eigene Erklärung, bevor du mit den Musterantworten vergleichst.')+
@@ -510,6 +540,7 @@ function dispatch(a){
  let [name,x]=a.split(':');let i=Number(x);
  if(handlePractice(name,i))return;
  if(name==='go'){
+  if(S.page===3&&readGroupChoices()&&i===4)updateGroupFeedback('Die Auswahl hat sich geändert. Prüfe die Gruppen noch einmal.');
   if(i===2&&S.guess===null||i===3&&!S.done||i===4&&!(allGroups()&&S.gcheck)||i===5&&!S.mcomplete||i===6&&!timeComplete()||i===7&&!selectionComplete()||i===8&&!readyForCertificate())return;
   show(i);return;
  }
@@ -550,7 +581,7 @@ function dispatch(a){
    else msg='✓ passt. Bei ↻ lies Hinweise und Karten erneut. Tippe ein belegtes Feld an, um die Karte aufzunehmen.';
   }
  }
- if(name==='checkgroups'){S.gcheck=true;msg=allGroups()?'Alle Gruppen stimmen.':'Überprüfe die Einträge mit ↻. Nutze bei Bedarf die Worthilfe.'}
+ if(name==='checkgroups'){checkGroupSelection();return;}
  if(name==='sample'){S.sample=true;}
  if(name==='download'){
   const file=new Blob(['NW 8c – Stammbaum der Wirbeltiere\n\n1. Delfin\n'+S.answer[0]+'\n\n2. Fossilbeleg\n'+S.answer[1]+'\n'],{type:'text/plain;charset=utf-8'});
@@ -690,9 +721,10 @@ $('#main').addEventListener('click',ev=>{
  }
 });
 $('#main').addEventListener('change',ev=>{
- if(ev.target.hasAttribute('data-group')){const i=Number(ev.target.dataset.group);S.group[i]=ev.target.value;S.gcheck=false;msg='';save();render();document.querySelector('[data-group="'+i+'"]')?.focus()}
+ if(ev.target.hasAttribute('data-group'))noteGroupSelection();
 });
 $('#main').addEventListener('input',ev=>{
+ if(ev.target.hasAttribute('data-group')){noteGroupSelection();return;}
  if(ev.target.hasAttribute('data-answer')){S.answer[Number(ev.target.dataset.answer)]=ev.target.value;save();$('[data-act=sample]').disabled=!S.answer.every(x=>x.trim());$('[data-act=download]').disabled=!S.answer.some(x=>x.trim());}
 });
 $('#gloss').onclick=()=>$('#dictionary').showModal();
